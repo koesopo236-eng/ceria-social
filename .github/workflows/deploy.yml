@@ -1,0 +1,54 @@
+name: Fetch built app and deploy Pages
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/deploy.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch built single-file app
+        run: |
+          curl -fsSL "https://cdn1.qwenlm.ai/artifacts/d18205e071522604bae7a9c69a48254a/bd7a0d7e-f854-53d1-aed0-b618fb95ffa4/9e9d64a0-c87a-4276-9de5-8cad30931f17?key=7d57619289bb6ab6c9c7f998f5ab2872.0f71ff5c62c71ce8d8260015d78b8df7f204c764209f57738808600ede1e3de4" -o index.html
+          SIZE=$(stat -c%s index.html)
+          echo "downloaded $SIZE bytes"
+          test "$SIZE" -gt 1000000
+          mkdir -p site
+          cp index.html site/index.html
+
+      - name: Commit built file to repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html
+          git diff --cached --quiet || git commit -m "Add built Ceria single-file app"
+          git push
+
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
